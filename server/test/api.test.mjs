@@ -474,3 +474,11 @@ test("deleting an account removes the user's data, login and unused images", asy
     assert.equal(rows[0].n, 0, table);
   }
 });
+
+test("public routes are limited per visitor address, not for everyone at once", async () => {
+  const from = (ip) => fetch(`${base}/api/keepalive`, { headers: { "x-forwarded-for": `${ip}, 10.0.0.1` } });
+  let status = 200;
+  for (let i = 0; i < 61 && status === 200; i++) status = (await from("203.0.113.7")).status;
+  assert.equal(status, 429, "one busy visitor gets limited");
+  assert.equal((await from("198.51.100.9")).status, 200, "someone else still gets through");
+});

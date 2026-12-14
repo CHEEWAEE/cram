@@ -11,9 +11,11 @@ app.disable("x-powered-by");
 
 // Only Cram's own pages may call the API from a browser. ALLOWED_ORIGINS
 // (comma-separated) overrides the list, e.g. to let a Vercel preview through.
-// The local dev address is only allowed when not running on Vercel.
+// The local dev address is only allowed when running on your own machine:
+// Render (where the API lives) always sets RENDER, and Vercel sets VERCEL.
+const IS_HOSTED = Boolean(process.env.RENDER || process.env.VERCEL);
 const DEFAULT_ORIGINS = ["https://www.appcram.com", "https://appcram.com"];
-if (!process.env.VERCEL) DEFAULT_ORIGINS.push("http://localhost:5173");
+if (!IS_HOSTED) DEFAULT_ORIGINS.push("http://localhost:5173");
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || DEFAULT_ORIGINS.join(","))
   .split(",")
@@ -48,9 +50,9 @@ function fail(res, e) {
 const badRequest = (message, status = 400) => Object.assign(new Error(message), { status });
 
 // ---- rate limits ----
-// A simple fixed window per key. On Vercel each warm instance keeps its own
-// counts, so this caps bursts rather than giving an exact global limit; the
-// per-account quotas below are the hard ceiling.
+// A simple fixed window per key, held in memory. Counts reset when the
+// service restarts, so this caps bursts; the per-account quotas below are the
+// hard ceiling.
 function rateLimit({ windowMs, max }) {
   const hits = new Map();
   return (key) => {
@@ -70,7 +72,11 @@ const allowWrite = rateLimit({ windowMs: 60_000, max: 120 });
 const allowUpload = rateLimit({ windowMs: 60 * 60_000, max: 100 });
 const allowPublic = rateLimit({ windowMs: 60_000, max: 60 });
 
+// Behind Render's proxy every request arrives from the proxy itself, so the
+// visitor's address is the first one in X-Forwarded-For.
 function clientIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (forwarded) return forwarded.split(",")[0].trim();
   return req.headers["x-real-ip"] || req.socket.remoteAddress || "unknown";
 }
 
@@ -965,8 +971,8 @@ app.delete("/api/account", requireAuth, async (req, res) => {
 });
 
 // ---- start ----
-// On Vercel the platform invokes the exported app directly; the listener is only
-// for `npm run dev` locally.
+// On Render (and locally) the app listens on PORT; on Vercel the platform
+// would invoke the exported app directly.
 if (!process.env.VERCEL) {
   const port = process.env.PORT || 3001;
   app.listen(port, () => {

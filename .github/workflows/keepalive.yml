@@ -1,12 +1,14 @@
-# Supabase pauses free projects after about a week without database activity.
-# This calls the API's keepalive route every 6 hours so the project stays up.
-# Set the API's address under Settings > Secrets and variables > Actions >
-# Variables, as API_URL (e.g. https://your-api.vercel.app).
+# Keeps the API and database awake. Render puts a free web service to sleep
+# after 15 minutes without requests (waking it takes about a minute), and
+# Supabase pauses a free project after about a week without database activity.
+# Calling the keepalive route every 10 minutes prevents both.
+# The API address is public (it's built into the site); set an API_URL
+# repository variable to point this somewhere else.
 name: Keep Supabase awake
 
 on:
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -16,10 +18,5 @@ jobs:
     steps:
       - name: Call the keepalive route
         env:
-          API_URL: ${{ vars.API_URL }}
-        run: |
-          if [ -z "$API_URL" ]; then
-            echo "::error::Set the API_URL repository variable to the API's address."
-            exit 1
-          fi
-          curl -fsS --retry 3 --retry-delay 20 --max-time 60 "${API_URL%/}/api/keepalive"
+          API_URL: ${{ vars.API_URL || 'https://cram-api-yc84.onrender.com' }}
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 "${API_URL%/}/api/keepalive"
