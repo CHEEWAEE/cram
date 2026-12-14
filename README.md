@@ -24,7 +24,7 @@ cd client && npm install && npm run dev    # app on :5173
 `server/.env`: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally `ALLOWED_ORIGINS` (comma-separated; defaults to appcram.com and localhost:5173).
 `client/.env`: `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 
-Set up the database with `server/schema.sql`. `.github/workflows/keepalive.yml` pings the API every 10 minutes so Render's free plan doesn't put it to sleep and Supabase doesn't pause the database. Auth email templates are in `supabase/email-templates/`.
+Set up the database with `server/schema.sql`. `.github/workflows/keepalive.yml` pings the API every 4 hours so Supabase doesn't pause the free project. Auth email templates are in `supabase/email-templates/`.
 
 ## Tests
 

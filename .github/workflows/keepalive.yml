@@ -1,14 +1,16 @@
-# Keeps the API and database awake. Render puts a free web service to sleep
-# after 15 minutes without requests (waking it takes about a minute), and
-# Supabase pauses a free project after about a week without database activity.
-# Calling the keepalive route every 10 minutes prevents both.
+# Supabase pauses a free project after about a week without database activity,
+# which takes the whole site down until it's resumed by hand. This calls the
+# API's keepalive route, which runs a small database query, every 4 hours.
+# (Render also puts the free API to sleep after 15 idle minutes, but that only
+# makes the next visit slow, and it wakes by itself; pinging often enough to
+# prevent it would use up the free plan's monthly hours.)
 # The API address is public (it's built into the site); set an API_URL
 # repository variable to point this somewhere else.
 name: Keep Supabase awake
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "23 */4 * * *"
   workflow_dispatch:
 
 jobs:
