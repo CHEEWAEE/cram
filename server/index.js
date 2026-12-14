@@ -57,6 +57,18 @@ app.get("/health", (req, res) => {
   res.json({ ok: true });
 });
 
+// Supabase pauses free projects that go about a week without database
+// activity. A scheduled job calls this a few times a day; it runs a real
+// query on an app table, since that's the activity Supabase counts.
+app.get("/api/keepalive", async (req, res) => {
+  try {
+    const { rows } = await pool.query("select count(*)::int as decks from decks");
+    res.json({ ok: true, decks: rows[0].decks });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 app.get("/api/me", requireAuth, (req, res) => {
   res.json({ userId: req.user.id, email: req.user.email });
 });

@@ -370,3 +370,10 @@ test("decks keep the order they were dragged into", async () => {
   const junk = await api("/api/decks/order", { user, method: "PUT", body: { deckIds: ["x"] } });
   assert.equal(junk.status, 400);
 });
+
+test("keepalive runs a real query and needs no login", async () => {
+  const res = await api("/api/keepalive");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(typeof res.body.decks, "number");
+});
