@@ -69,7 +69,11 @@ alter table cards enable row level security;
 alter table reviews enable row level security;
 
 -- Card images: a public bucket. Uploads go through one-shot signed URLs minted
--- by the API, so no storage policies are needed for inserts.
-insert into storage.buckets (id, name, public)
-values ('card-images', 'card-images', true)
-on conflict (id) do nothing;
+-- by the API, so no storage policies are needed for inserts. Those links don't
+-- pin a file's type or size, so the bucket itself only takes images up to 5 MB.
+insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
+values ('card-images', 'card-images', true,
+        array['image/png', 'image/jpeg', 'image/gif', 'image/webp'], 5000000)
+on conflict (id) do update
+  set allowed_mime_types = excluded.allowed_mime_types,
+      file_size_limit = excluded.file_size_limit;

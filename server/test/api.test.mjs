@@ -14,12 +14,15 @@ const USER_A = "00000000-0000-4000-8000-00000000000a";
 const USER_B = "00000000-0000-4000-8000-00000000000b";
 
 let db, jwksServer, apiServer, base, privateKey, issuer;
+// What the stand-in for the Supabase admin calls was asked to do.
+const removedImages = [];
+const deletedUsers = [];
 
 before(async () => {
   db = new PGlite();
   await db.exec(`
     create schema auth; create table auth.users (id uuid primary key);
-    create schema storage; create table storage.buckets (id text primary key, name text, public boolean);
+    create schema storage; create table storage.buckets (id text primary key, name text, public boolean, allowed_mime_types text[], file_size_limit bigint);
     insert into auth.users values ('${USER_A}'), ('${USER_B}');
   `);
   await db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
@@ -46,6 +49,20 @@ before(async () => {
     loaded: true,
     exports: { pool: { query: (text, params) => db.query(text, params) } },
   };
+  // Stand in for storage and auth admin calls: record them instead.
+  require.cache[require.resolve("../admin.js")] = {
+    id: require.resolve("../admin.js"),
+    filename: require.resolve("../admin.js"),
+    loaded: true,
+    exports: {
+      createUploadUrl: async (path) => ({ path, token: "t", publicUrl: `${process.env.SUPABASE_URL}/x/${path}` }),
+      removeCardImages: async (paths) => removedImages.push(...paths),
+      deleteAuthUser: async (id) => {
+        deletedUsers.push(id);
+        await db.query("delete from auth.users where id = $1", [id]);
+      },
+    },
+  };
   const app = require("../index.js");
   apiServer = app.listen(0);
   await new Promise((r) => apiServer.once("listening", r));
@@ -57,13 +74,14 @@ after(() => {
   jwksServer?.close();
 });
 
-async function tokenFor(userId) {
-  return new SignJWT({ email: `${userId}@test` })
+async function tokenFor(userId, { audience = "authenticated", expires = true } = {}) {
+  let jwt = new SignJWT({ email: `${userId}@test` })
     .setProtectedHeader({ alg: "ES256", kid: "test" })
     .setSubject(userId)
     .setIssuer(issuer)
-    .setExpirationTime("1h")
-    .sign(privateKey);
+    .setAudience(audience);
+  if (expires) jwt = jwt.setExpirationTime("1h");
+  return jwt.sign(privateKey);
 }
 
 async function api(path, { user, method = "GET", body, headers = {} } = {}) {
@@ -191,6 +209,9 @@ test("only Cram's own origins get CORS headers", async () => {
   assert.equal(ok.headers.get("access-control-allow-origin"), "https://www.appcram.com");
   const other = await api("/health", { headers: { origin: "https://evil.example" } });
   assert.equal(other.headers.get("access-control-allow-origin"), null);
+  // On Vercel, the local development address isn't let in.
+  const local = await api("/health", { headers: { origin: "http://localhost:5173" } });
+  assert.equal(local.headers.get("access-control-allow-origin"), null);
 });
 
 // Card image URLs must point into our storage bucket.
@@ -369,4 +390,87 @@ test("decks keep the order they were dragged into", async () => {
   assert.equal(other.body.updated, 0);
   const junk = await api("/api/decks/order", { user, method: "PUT", body: { deckIds: ["x"] } });
   assert.equal(junk.status, 400);
+});
+
+test("keepalive runs a query, needs no login and gives nothing away", async () => {
+  const res = await api("/api/keepalive");
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { ok: true });
+});
+
+test("only tokens for signed-in users, with an expiry, are accepted", async () => {
+  const call = async (token) =>
+    (await fetch(`${base}/api/decks`, { headers: { authorization: `Bearer ${token}` } })).status;
+  assert.equal(await call(await tokenFor(USER_A)), 200);
+  assert.equal(await call(await tokenFor(USER_A, { audience: "anon" })), 401);
+  assert.equal(await call(await tokenFor(USER_A, { expires: false })), 401);
+});
+
+test("text is checked for type and length", async () => {
+  const deckId = await makeDeck(USER_A, "Limits");
+  const notText = await api("/api/decks", { user: USER_A, method: "POST", body: { title: 42 } });
+  assert.equal(notText.status, 400);
+  const longTitle = await api("/api/decks", { user: USER_A, method: "POST", body: { title: "x".repeat(121) } });
+  assert.equal(longTitle.status, 400);
+  const longCard = await api(`/api/decks/${deckId}/cards`, {
+    user: USER_A, method: "POST", body: { frontText: "x".repeat(5001), backText: "a" },
+  });
+  assert.equal(longCard.status, 400);
+  const { body: card } = await api(`/api/decks/${deckId}/cards`, {
+    user: USER_A, method: "POST", body: { frontText: "q", backText: "a" },
+  });
+  const badPatch = await api(`/api/decks/${deckId}/cards/${card.id}`, {
+    user: USER_A, method: "PATCH", body: { frontText: { not: "text" } },
+  });
+  assert.equal(badPatch.status, 400);
+});
+
+test("server errors don't reveal database details", async () => {
+  // A deck id that isn't a uuid makes Postgres throw.
+  const res = await api("/api/decks/not-a-uuid/cards", { user: USER_A });
+  assert.equal(res.status, 500);
+  assert.doesNotMatch(res.body.error, /uuid|syntax|postgres/i);
+});
+
+test("an image no card uses any more is deleted; one a copy still uses is kept", async () => {
+  const deckId = await makeDeck(USER_A, "Pictures");
+  const solo = `${process.env.SUPABASE_URL}/storage/v1/object/public/card-images/${deckId}/solo.png`;
+  const shared = `${process.env.SUPABASE_URL}/storage/v1/object/public/card-images/${deckId}/shared.png`;
+  const { body: soloCard } = await api(`/api/decks/${deckId}/cards`, {
+    user: USER_A, method: "POST", body: { frontImageUrl: solo, backText: "a" },
+  });
+  await api(`/api/decks/${deckId}/cards`, {
+    user: USER_A, method: "POST", body: { frontImageUrl: shared, backText: "b" },
+  });
+  // B saves a copy, which points at the same files.
+  const { body: share } = await api(`/api/decks/${deckId}/share`, { user: USER_A, method: "POST" });
+  await api(`/api/shared/${share.shareToken}/copy`, { user: USER_B, method: "POST" });
+
+  removedImages.length = 0;
+  await api(`/api/decks/${deckId}/cards/${soloCard.id}`, { user: USER_A, method: "DELETE" });
+  assert.deepEqual(removedImages, [], "B's copy still uses it");
+
+  await api(`/api/decks/${deckId}`, { user: USER_A, method: "DELETE" });
+  assert.deepEqual(removedImages, [], "B's copy still uses both");
+});
+
+test("deleting an account removes the user's data, login and unused images", async () => {
+  const user = "00000000-0000-4000-8000-0000000000dd";
+  await db.query("insert into auth.users values ($1)", [user]);
+  const deckId = await makeDeck(user, "Mine");
+  const img = `${process.env.SUPABASE_URL}/storage/v1/object/public/card-images/${deckId}/mine.png`;
+  await api(`/api/decks/${deckId}/cards`, {
+    user, method: "POST", body: { frontImageUrl: img, backText: "a" },
+  });
+  await api("/api/folders", { user, method: "POST", body: { name: "F" } });
+
+  removedImages.length = 0;
+  const res = await api("/api/account", { user, method: "DELETE" });
+  assert.equal(res.status, 204);
+  assert.deepEqual(deletedUsers.slice(-1), [user]);
+  assert.deepEqual(removedImages, [`${deckId}/mine.png`]);
+  for (const table of ["decks", "folders", "reviews"]) {
+    const { rows } = await db.query(`select count(*)::int as n from ${table} where user_id = $1`, [user]);
+    assert.equal(rows[0].n, 0, table);
+  }
 });
