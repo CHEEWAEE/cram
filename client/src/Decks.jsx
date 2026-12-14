@@ -50,7 +50,7 @@ function savePref(key, value) {
   }
 }
 
-function Decks() {
+function Decks({ onDeleteAccount }) {
   // Start from the copies saved last time so the page is never blank while
   // the API wakes up; loadAll swaps in fresh data.
   const [decks, setDecks] = useState(() => readCache(DECKS_PATH) || []);
@@ -634,6 +634,19 @@ function Decks() {
       </div>
 
       {error && <p className="auth-message">{error}</p>}
+
+      <button
+        className="auth-link account-delete"
+        onClick={async () => {
+          try {
+            await onDeleteAccount();
+          } catch (e) {
+            setError(e.message);
+          }
+        }}
+      >
+        Delete account
+      </button>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 import ThemeToggle from "./ThemeToggle";
 import InstallPrompt from "./InstallPrompt";
 import Decks from "./Decks";
-import { clearCache, PENDING_SHARE_KEY } from "./api";
+import { authFetch, claimCache, clearCache, PENDING_SHARE_KEY } from "./api";
 import "./App.css";
 
 // The little stack of cards beside the login form. The top card flips on a loop
@@ -63,15 +63,27 @@ function App() {
   const [message, setMessage] = useState("");
   const [view, setView] = useState("login"); // "login" | "check-email" | "recovery"
 
+  // Every way in or out goes through these, so saved offline copies always
+  // belong to whoever is signed in.
+  function signedIn(nextUser) {
+    claimCache(nextUser.id);
+    setUser(nextUser);
+  }
+
+  function signedOut() {
+    clearCache();
+    setUser(null);
+  }
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) setUser(data.session.user);
+      if (data.session) signedIn(data.session.user);
     });
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (event === "PASSWORD_RECOVERY") setView("recovery");
-        else if (event === "SIGNED_IN" && session) setUser(session.user);
-        else if (event === "SIGNED_OUT") setUser(null);
+        else if (event === "SIGNED_IN" && session) signedIn(session.user);
+        else if (event === "SIGNED_OUT") signedOut();
       }
     );
     return () => subscription.subscription.unsubscribe();
@@ -120,14 +132,24 @@ function App() {
       password,
     });
     if (error) return setMessage(authErrorMessage(error));
-    setUser(data.user);
+    signedIn(data.user);
     setMessage("");
   }
 
   async function handleLogout() {
-    clearCache();
     await supabase.auth.signOut();
-    setUser(null);
+    signedOut();
+  }
+
+  async function handleDeleteAccount() {
+    const typed = window.prompt(
+      "This deletes your account and every deck, card and image in it. It can't be undone.\n\nType DELETE to confirm."
+    );
+    if (typed !== "DELETE") return false;
+    await authFetch("/api/account", { method: "DELETE" });
+    await supabase.auth.signOut();
+    signedOut();
+    return true;
   }
 
   async function handleForgotPassword() {
@@ -145,7 +167,7 @@ function App() {
     });
     if (error) return setMessage(authErrorMessage(error));
     await supabase.auth.signOut();
-    setUser(null);
+    signedOut();
     setNewPassword("");
     setView("login");
     setMessage("Password updated. Log in with your new password.");
@@ -233,7 +255,7 @@ function App() {
             </button>
           </div>
         </div>
-        <Decks />
+        <Decks onDeleteAccount={handleDeleteAccount} />
       </div>
       </>
     );

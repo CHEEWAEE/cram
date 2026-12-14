@@ -36,6 +36,20 @@ export async function authFetch(path, options = {}) {
 // at once and swap in fresh data when it arrives, so a slow or sleeping API
 // never leaves a blank screen; with no signal at all, the saved copy is it.
 const CACHE_PREFIX = "cram.cache:";
+// Whose saved copies these are. A different account signing in on the same
+// browser (a shared or library computer) must never see the last person's.
+const CACHE_OWNER_KEY = "cram.cacheOwner";
+
+export function claimCache(userId) {
+  try {
+    if (localStorage.getItem(CACHE_OWNER_KEY) !== userId) {
+      clearCache();
+      localStorage.setItem(CACHE_OWNER_KEY, userId);
+    }
+  } catch {
+    // Storage blocked: nothing was saved, so nothing can leak.
+  }
+}
 
 export function readCache(path) {
   try {
@@ -66,20 +80,25 @@ export async function cachedGet(path) {
   }
 }
 
-// Saved copies belong to whoever was logged in, so they go on log out.
+// Saved copies belong to whoever was logged in, so they go on any sign-out,
+// including one Supabase does itself when a session expires.
 export function clearCache() {
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith(CACHE_PREFIX))
+      .filter((k) => k.startsWith(CACHE_PREFIX) || k === CACHE_OWNER_KEY)
       .forEach((k) => localStorage.removeItem(k));
   } catch {
     // nothing to clear
   }
 }
 
+const MAX_IMAGE_BYTES = 5_000_000;
+
 // Sends a card image straight from the browser to Supabase Storage. The API only
 // hands out a one-shot upload token, so the file itself never travels through it.
 export async function uploadCardImage(deckId, file) {
+  // The storage bucket refuses anything bigger, so say so before uploading.
+  if (file.size > MAX_IMAGE_BYTES) throw new Error("Images must be under 5 MB.");
   const { path, token, publicUrl } = await authFetch(
     `/api/decks/${deckId}/uploads`,
     { method: "POST", body: JSON.stringify({ contentType: file.type }) }

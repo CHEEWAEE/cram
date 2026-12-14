@@ -4,15 +4,18 @@ const express = require("express");
 const cors = require("cors");
 const { createRemoteJWKSet, jwtVerify } = require("jose");
 const { pool } = require("./db");
+const admin = require("./admin");
 
 const app = express();
+app.disable("x-powered-by");
 
 // Only Cram's own pages may call the API from a browser. ALLOWED_ORIGINS
 // (comma-separated) overrides the list, e.g. to let a Vercel preview through.
-const ALLOWED_ORIGINS = (
-  process.env.ALLOWED_ORIGINS ||
-  "https://www.appcram.com,https://appcram.com,http://localhost:5173"
-)
+// The local dev address is only allowed when not running on Vercel.
+const DEFAULT_ORIGINS = ["https://www.appcram.com", "https://appcram.com"];
+if (!process.env.VERCEL) DEFAULT_ORIGINS.push("http://localhost:5173");
+
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || DEFAULT_ORIGINS.join(","))
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
@@ -23,6 +26,97 @@ const ALLOWED_ORIGINS = (
 // which otherwise doubles the round trips on every click.
 app.use(cors({ origin: ALLOWED_ORIGINS, maxAge: 7200 }));
 app.use(express.json({ limit: "1mb" })); // card images upload straight to storage, so bodies stay small
+
+// Responses hold people's private decks: don't let anything in between cache
+// them, and don't let browsers guess at content types.
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
+// ---- errors ----
+// Expected problems (bad input, not found) carry a status and a message meant
+// for the user. Anything else is logged here and reported vaguely, so database
+// details never reach the browser.
+function fail(res, e) {
+  if (e.status) return res.status(e.status).json({ error: e.message });
+  console.error(e);
+  res.status(500).json({ error: "Something went wrong on our end. Try again in a minute." });
+}
+
+const badRequest = (message, status = 400) => Object.assign(new Error(message), { status });
+
+// ---- rate limits ----
+// A simple fixed window per key. On Vercel each warm instance keeps its own
+// counts, so this caps bursts rather than giving an exact global limit; the
+// per-account quotas below are the hard ceiling.
+function rateLimit({ windowMs, max }) {
+  const hits = new Map();
+  return (key) => {
+    const now = Date.now();
+    const entry = hits.get(key);
+    if (!entry || now - entry.start >= windowMs) {
+      hits.set(key, { start: now, count: 1 });
+      if (hits.size > 10000) hits.clear(); // keep memory bounded
+      return true;
+    }
+    entry.count += 1;
+    return entry.count <= max;
+  };
+}
+
+const allowWrite = rateLimit({ windowMs: 60_000, max: 120 });
+const allowUpload = rateLimit({ windowMs: 60 * 60_000, max: 100 });
+const allowPublic = rateLimit({ windowMs: 60_000, max: 60 });
+
+function clientIp(req) {
+  return req.headers["x-real-ip"] || req.socket.remoteAddress || "unknown";
+}
+
+function limitPublic(req, res, next) {
+  if (!allowPublic(clientIp(req))) {
+    return res.status(429).json({ error: "Too many requests. Try again in a minute." });
+  }
+  next();
+}
+
+// ---- input limits ----
+const MAX_TITLE = 120;
+const MAX_DESCRIPTION = 500;
+const MAX_CARD_TEXT = 5000;
+const MAX_DECKS_PER_USER = 1000;
+const MAX_CARDS_PER_DECK = 5000;
+const MAX_FOLDERS_PER_USER = 200;
+
+// Trims a text field. undefined stays undefined (field not sent); null and
+// blank become "". Anything that isn't text, or is too long, is a 400.
+function cleanText(value, max, label) {
+  if (value === undefined) return undefined;
+  if (value === null) return "";
+  if (typeof value !== "string") throw badRequest(`${label} must be text`);
+  const text = value.trim();
+  if (text.length > max) throw badRequest(`${label} is too long (${max} characters at most)`);
+  return text;
+}
+
+async function deckCardCount(deckId) {
+  const { rows } = await pool.query("select count(*)::int as n from cards where deck_id = $1", [deckId]);
+  return rows[0].n;
+}
+
+async function assertRoomForCards(deckId, adding) {
+  if ((await deckCardCount(deckId)) + adding > MAX_CARDS_PER_DECK) {
+    throw badRequest(`A deck can hold at most ${MAX_CARDS_PER_DECK} cards`);
+  }
+}
+
+async function assertRoomForDeck(userId) {
+  const { rows } = await pool.query("select count(*)::int as n from decks where user_id = $1", [userId]);
+  if (rows[0].n >= MAX_DECKS_PER_USER) {
+    throw badRequest(`You can have at most ${MAX_DECKS_PER_USER} decks`);
+  }
+}
 
 // Supabase signs auth tokens with project-specific asymmetric keys (ES256),
 // published at this JWKS endpoint — there's no shared secret to verify against.
@@ -42,13 +136,42 @@ async function requireAuth(req, res, next) {
   const token = header.slice(7); // drop "Bearer "
 
   try {
+    // Only tokens for signed-in users ("authenticated"), naming the user and
+    // carrying an expiry. A token without exp would otherwise never expire.
     const { payload } = await jwtVerify(token, JWKS, {
       issuer: `${process.env.SUPABASE_URL}/auth/v1`,
+      audience: "authenticated",
+      requiredClaims: ["sub", "exp"],
     });
     req.user = { id: payload.sub, email: payload.email }; // sub = the user's UUID
-    next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });
+  }
+
+  if (req.method !== "GET" && !allowWrite(req.user.id)) {
+    return res.status(429).json({ error: "Too many changes at once. Try again in a minute." });
+  }
+  next();
+}
+
+// ---- unused image cleanup ----
+// Images are public files, so once no card points at one it should go, or a
+// "deleted" picture stays online at its address. A copy saved from a shared
+// deck points at the same file, so only files no card uses at all are removed.
+// Cleanup never fails the request that triggered it.
+async function cleanupImages(urls) {
+  const candidates = [...new Set(urls.filter((u) => typeof u === "string" && u.startsWith(PUBLIC_IMAGE_PREFIX)))];
+  if (candidates.length === 0) return;
+  try {
+    const { rows } = await pool.query(
+      `select u from unnest($1::text[]) as u
+       where not exists (
+         select 1 from cards where front_image_url = u or back_image_url = u)`,
+      [candidates]
+    );
+    await admin.removeCardImages(rows.map((r) => r.u.slice(PUBLIC_IMAGE_PREFIX.length)));
+  } catch (e) {
+    console.error("image cleanup failed", e);
   }
 }
 
@@ -60,12 +183,12 @@ app.get("/health", (req, res) => {
 // Supabase pauses free projects that go about a week without database
 // activity. A scheduled job calls this a few times a day; it runs a real
 // query on an app table, since that's the activity Supabase counts.
-app.get("/api/keepalive", async (req, res) => {
+app.get("/api/keepalive", limitPublic, async (req, res) => {
   try {
-    const { rows } = await pool.query("select count(*)::int as decks from decks");
-    res.json({ ok: true, decks: rows[0].decks });
+    await pool.query("select 1 from decks limit 1");
+    res.json({ ok: true });
   } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
+    fail(res, e);
   }
 });
 
@@ -90,33 +213,33 @@ app.get("/api/decks", requireAuth, async (req, res) => {
     );
     res.json(rows);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
 app.post("/api/decks", requireAuth, async (req, res) => {
-  const { title, description } = req.body;
-  const folderId = req.body.folderId ?? null;
-  if (!title || !title.trim()) {
-    return res.status(400).json({ error: "title is required" });
-  }
-  if (folderId !== null && !UUID_RE.test(String(folderId))) {
-    return res.status(404).json({ error: "Folder not found" });
-  }
-
   try {
+    const title = cleanText(req.body.title, MAX_TITLE, "Title");
+    const description = cleanText(req.body.description, MAX_DESCRIPTION, "Description");
+    const folderId = req.body.folderId ?? null;
+    if (!title) throw badRequest("title is required");
+    if (folderId !== null && !UUID_RE.test(String(folderId))) {
+      throw badRequest("Folder not found", 404);
+    }
+    await assertRoomForDeck(req.user.id);
+
     // An optional folderId files the new deck straight away, if it's yours.
     const { rows } = await pool.query(
       `insert into decks (user_id, title, description, folder_id)
        select $1, $2, $3, $4
        where $4::uuid is null or exists (select 1 from folders where id = $4 and user_id = $1)
        returning *`,
-      [req.user.id, title.trim(), description || null, folderId]
+      [req.user.id, title, description || null, folderId]
     );
     if (!rows[0]) return res.status(404).json({ error: "Folder not found" });
     res.status(201).json(rows[0]);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -126,34 +249,40 @@ app.post("/api/decks", requireAuth, async (req, res) => {
 // starts — each statement below folds `user_id = $n` into its own WHERE clause
 // and treats "no rows affected" as a 404.
 app.patch("/api/decks/:deckId", requireAuth, async (req, res) => {
-  const { title, description } = req.body;
-  if (!title || !title.trim()) {
-    return res.status(400).json({ error: "title is required" });
-  }
-
   try {
+    const title = cleanText(req.body.title, MAX_TITLE, "Title");
+    const description = cleanText(req.body.description, MAX_DESCRIPTION, "Description");
+    if (!title) throw badRequest("title is required");
     const { rows } = await pool.query(
       `update decks set title = $1, description = $2, updated_at = now()
        where id = $3 and user_id = $4 returning *`,
-      [title.trim(), description || null, req.params.deckId, req.user.id]
+      [title, description || null, req.params.deckId, req.user.id]
     );
     if (!rows[0]) return res.status(404).json({ error: "Deck not found" });
     res.json(rows[0]);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
 app.delete("/api/decks/:deckId", requireAuth, async (req, res) => {
   try {
+    // Note the deck's images before its cards go with it.
+    const { rows: images } = await pool.query(
+      `select cards.front_image_url, cards.back_image_url from cards
+       join decks on decks.id = cards.deck_id
+       where decks.id = $1 and decks.user_id = $2`,
+      [req.params.deckId, req.user.id]
+    );
     const { rows } = await pool.query(
       "delete from decks where id = $1 and user_id = $2 returning id",
       [req.params.deckId, req.user.id]
     );
     if (!rows[0]) return res.status(404).json({ error: "Deck not found" });
+    await cleanupImages(images.flatMap((r) => [r.front_image_url, r.back_image_url]));
     res.status(204).end();
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -189,7 +318,7 @@ app.get("/api/decks/:deckId/cards", requireAuth, async (req, res) => {
         : rows.map(({ deck_exists, ...card }) => card);
     res.json(cards);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -219,9 +348,10 @@ app.post("/api/decks/:deckId/uploads", requireAuth, async (req, res) => {
   try {
     const ext = CARD_IMAGE_EXT_BY_MIME[req.body.contentType];
     if (!ext) {
-      return res
-        .status(400)
-        .json({ error: `Unsupported image type: ${req.body.contentType}` });
+      return res.status(400).json({ error: "Images must be PNG, JPEG, GIF or WebP" });
+    }
+    if (!allowUpload(req.user.id)) {
+      return res.status(429).json({ error: "Too many uploads. Try again later." });
     }
 
     const { rows } = await pool.query(
@@ -230,38 +360,32 @@ app.post("/api/decks/:deckId/uploads", requireAuth, async (req, res) => {
     );
     if (!rows[0]) return res.status(404).json({ error: "Deck not found" });
 
-    // Loaded here rather than at the top: supabase-js is the heaviest import and
-    // only uploads use it, so every other cold start skips it.
-    const { supabase } = require("./supabase");
+    // The bucket itself only accepts image types up to a size limit (see
+    // schema.sql), since this signed link doesn't pin the file's type or size.
     const path = `${req.params.deckId}/${crypto.randomUUID()}.${ext}`;
-    const { data, error } = await supabase.storage
-      .from("card-images")
-      .createSignedUploadUrl(path);
-    if (error) throw error;
-
-    const { data: pub } = supabase.storage
-      .from("card-images")
-      .getPublicUrl(path);
-    res.json({ path: data.path, token: data.token, publicUrl: pub.publicUrl });
+    res.json(await admin.createUploadUrl(path));
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
 app.post("/api/decks/:deckId/cards", requireAuth, async (req, res) => {
   try {
-    const { frontText, backText, frontImageUrl, backImageUrl } = req.body;
+    const { frontImageUrl, backImageUrl } = req.body;
+    const frontText = cleanText(req.body.frontText, MAX_CARD_TEXT, "Front");
+    const backText = cleanText(req.body.backText, MAX_CARD_TEXT, "Back");
     const front = validateImageUrl(frontImageUrl);
     const back = validateImageUrl(backImageUrl);
 
-    const hasFront = (frontText && frontText.trim()) || front;
-    const hasBack = (backText && backText.trim()) || back;
+    const hasFront = frontText || front;
+    const hasBack = backText || back;
     if (!hasFront || !hasBack) {
       return res
         .status(400)
         .json({ error: "Each side needs text, an image, or both" });
     }
 
+    await assertRoomForCards(req.params.deckId, 1);
     // INSERT ... SELECT ... WHERE EXISTS folds the ownership check into the write.
     const { rows } = await pool.query(
       `insert into cards (deck_id, front_text, back_text, front_image_url, back_image_url)
@@ -270,8 +394,8 @@ app.post("/api/decks/:deckId/cards", requireAuth, async (req, res) => {
        returning *`,
       [
         req.params.deckId,
-        frontText && frontText.trim() ? frontText.trim() : null,
-        backText && backText.trim() ? backText.trim() : null,
+        frontText || null,
+        backText || null,
         front,
         back,
         req.user.id,
@@ -280,7 +404,7 @@ app.post("/api/decks/:deckId/cards", requireAuth, async (req, res) => {
     if (!rows[0]) return res.status(404).json({ error: "Deck not found" });
     res.status(201).json(rows[0]);
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -297,19 +421,18 @@ app.post("/api/decks/:deckId/cards/bulk", requireAuth, async (req, res) => {
     return res.status(400).json({ error: `Import at most ${MAX_IMPORT} cards at a time` });
   }
 
-  const fronts = [];
-  const backs = [];
-  for (const card of cards) {
-    const front = typeof card?.frontText === "string" ? card.frontText.trim() : "";
-    const back = typeof card?.backText === "string" ? card.backText.trim() : "";
-    if (!front || !back) {
-      return res.status(400).json({ error: "Every card needs a front and a back" });
-    }
-    fronts.push(front);
-    backs.push(back);
-  }
-
   try {
+    const fronts = [];
+    const backs = [];
+    for (const card of cards) {
+      const front = cleanText(card?.frontText ?? null, MAX_CARD_TEXT, "Front");
+      const back = cleanText(card?.backText ?? null, MAX_CARD_TEXT, "Back");
+      if (!front || !back) throw badRequest("Every card needs a front and a back");
+      fronts.push(front);
+      backs.push(back);
+    }
+    await assertRoomForCards(req.params.deckId, cards.length);
+
     // created_at is staggered by position so the deck keeps the pasted order.
     const { rows } = await pool.query(
       `insert into cards (deck_id, front_text, back_text, created_at)
@@ -322,7 +445,7 @@ app.post("/api/decks/:deckId/cards/bulk", requireAuth, async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: "Deck not found" });
     res.status(201).json({ imported: rows.length });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -363,6 +486,7 @@ function validateOcclusion(body) {
 app.post("/api/decks/:deckId/occlusions", requireAuth, async (req, res) => {
   try {
     const { imageUrl, boxes } = validateOcclusion(req.body);
+    await assertRoomForCards(req.params.deckId, boxes.length);
     const group = crypto.randomUUID();
     const { rows } = await pool.query(
       `insert into cards (deck_id, front_image_url, back_text, occlusion, created_at)
@@ -378,7 +502,7 @@ app.post("/api/decks/:deckId/occlusions", requireAuth, async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: "Deck not found" });
     res.status(201).json({ group, cards: rows });
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -426,16 +550,19 @@ app.put("/api/decks/:deckId/occlusions/:group", requireAuth, async (req, res) =>
          returning id
        )
        select (select count(*) from existing)::int as existing,
+              (select front_image_url from cards
+                where id in (select id from existing) limit 1) as old_image,
               (select count(*) from kept)::int as kept,
               (select count(*) from added)::int as added,
               (select count(*) from removed)::int as removed`,
       [req.params.deckId, req.user.id, req.params.group, JSON.stringify(boxes), imageUrl]
     );
     if (rows[0].existing === 0) return res.status(404).json({ error: "Card not found" });
-    const { kept, added, removed } = rows[0];
+    const { kept, added, removed, old_image } = rows[0];
+    if (old_image !== imageUrl) await cleanupImages([old_image]);
     res.json({ kept, added, removed });
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -445,13 +572,14 @@ app.delete("/api/decks/:deckId/occlusions/:group", requireAuth, async (req, res)
       `delete from cards using decks
        where cards.deck_id = $1 and decks.id = cards.deck_id and decks.user_id = $2
          and cards.occlusion->>'group' = $3
-       returning cards.id`,
+       returning cards.front_image_url`,
       [req.params.deckId, req.user.id, req.params.group]
     );
     if (rows.length === 0) return res.status(404).json({ error: "Card not found" });
+    await cleanupImages(rows.map((r) => r.front_image_url));
     res.status(204).end();
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -464,14 +592,12 @@ app.patch("/api/decks/:deckId/cards/:cardId", requireAuth, async (req, res) => {
     );
     if (!card) return res.status(404).json({ error: "Card not found" });
 
-    const { frontText, backText, frontImageUrl, backImageUrl } = req.body;
+    const { frontImageUrl, backImageUrl } = req.body;
+    const frontText = cleanText(req.body.frontText, MAX_CARD_TEXT, "Front");
+    const backText = cleanText(req.body.backText, MAX_CARD_TEXT, "Back");
     const updates = {};
-    if (frontText !== undefined) {
-      updates.front_text = frontText.trim() ? frontText.trim() : null;
-    }
-    if (backText !== undefined) {
-      updates.back_text = backText.trim() ? backText.trim() : null;
-    }
+    if (frontText !== undefined) updates.front_text = frontText || null;
+    if (backText !== undefined) updates.back_text = backText || null;
     if (frontImageUrl !== undefined) {
       updates.front_image_url = validateImageUrl(frontImageUrl);
     }
@@ -510,9 +636,14 @@ app.patch("/api/decks/:deckId/cards/:cardId", requireAuth, async (req, res) => {
       } returning *`,
       [...values, req.params.cardId]
     );
+    await cleanupImages(
+      [card.front_image_url, card.back_image_url].filter(
+        (u) => u !== rows[0].front_image_url && u !== rows[0].back_image_url
+      )
+    );
     res.json(rows[0]);
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -522,13 +653,14 @@ app.delete("/api/decks/:deckId/cards/:cardId", requireAuth, async (req, res) => 
       `delete from cards using decks
        where cards.id = $1 and cards.deck_id = $2
          and decks.id = cards.deck_id and decks.user_id = $3
-       returning cards.id`,
+       returning cards.front_image_url, cards.back_image_url`,
       [req.params.cardId, req.params.deckId, req.user.id]
     );
     if (!rows[0]) return res.status(404).json({ error: "Card not found" });
+    await cleanupImages([rows[0].front_image_url, rows[0].back_image_url]);
     res.status(204).end();
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -579,7 +711,7 @@ app.post(
       if (!rows[0]) return res.status(404).json({ error: "Card not found" });
       res.json(rows[0]);
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      fail(res, e);
     }
   }
 );
@@ -608,7 +740,7 @@ app.put("/api/decks/order", requireAuth, async (req, res) => {
     );
     res.json({ updated: rows.length });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -631,19 +763,23 @@ app.get("/api/folders", requireAuth, async (req, res) => {
     );
     res.json(rows);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
 app.post("/api/folders", requireAuth, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      "insert into folders (user_id, name) values ($1, $2) returning *",
-      [req.user.id, folderName(req.body)]
+      `insert into folders (user_id, name)
+       select $1, $2
+       where (select count(*) from folders where user_id = $1) < $3
+       returning *`,
+      [req.user.id, folderName(req.body), MAX_FOLDERS_PER_USER]
     );
+    if (!rows[0]) throw badRequest(`You can have at most ${MAX_FOLDERS_PER_USER} folders`);
     res.status(201).json(rows[0]);
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -656,7 +792,7 @@ app.patch("/api/folders/:folderId", requireAuth, async (req, res) => {
     if (!rows[0]) return res.status(404).json({ error: "Folder not found" });
     res.json(rows[0]);
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -670,7 +806,7 @@ app.delete("/api/folders/:folderId", requireAuth, async (req, res) => {
     if (!rows[0]) return res.status(404).json({ error: "Folder not found" });
     res.status(204).end();
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -693,7 +829,7 @@ app.put("/api/decks/:deckId/folder", requireAuth, async (req, res) => {
     if (!rows[0]) return res.status(404).json({ error: "Deck or folder not found" });
     res.json(rows[0]);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -714,7 +850,7 @@ app.post("/api/decks/:deckId/share", requireAuth, async (req, res) => {
     if (!rows[0]) return res.status(404).json({ error: "Deck not found" });
     res.json({ shareToken: rows[0].share_token });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -728,7 +864,7 @@ app.delete("/api/decks/:deckId/share", requireAuth, async (req, res) => {
     if (!rows[0]) return res.status(404).json({ error: "Deck not found" });
     res.status(204).end();
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
@@ -743,7 +879,7 @@ function requireShareToken(req, res, next) {
   next();
 }
 
-app.get("/api/shared/:token", requireShareToken, async (req, res) => {
+app.get("/api/shared/:token", limitPublic, requireShareToken, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `select decks.title, decks.description,
@@ -764,12 +900,13 @@ app.get("/api/shared/:token", requireShareToken, async (req, res) => {
       .map(({ title, description, ...card }) => card);
     res.json({ title, description, cards });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
   }
 });
 
 app.post("/api/shared/:token/copy", requireShareToken, requireAuth, async (req, res) => {
   try {
+    await assertRoomForDeck(req.user.id);
     // One statement: new deck, then its cards. Images aren't duplicated; the copy
     // points at the same files in storage, which are never deleted with a card.
     // created_at is staggered by row so the copy keeps the original card order.
@@ -801,7 +938,29 @@ app.post("/api/shared/:token/copy", requireShareToken, requireAuth, async (req, 
     }
     res.status(201).json(rows[0]);
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    fail(res, e);
+  }
+});
+
+// ---- account ----
+// Deletes everything belonging to the signed-in user, then their login.
+// Images go too, unless someone's saved copy of a shared deck still uses them.
+app.delete("/api/account", requireAuth, async (req, res) => {
+  try {
+    const { rows: images } = await pool.query(
+      `select cards.front_image_url, cards.back_image_url from cards
+       join decks on decks.id = cards.deck_id
+       where decks.user_id = $1`,
+      [req.user.id]
+    );
+    await pool.query("delete from decks where user_id = $1", [req.user.id]); // cards go with them
+    await pool.query("delete from folders where user_id = $1", [req.user.id]);
+    await pool.query("delete from reviews where user_id = $1", [req.user.id]);
+    await admin.deleteAuthUser(req.user.id);
+    await cleanupImages(images.flatMap((r) => [r.front_image_url, r.back_image_url]));
+    res.status(204).end();
+  } catch (e) {
+    fail(res, e);
   }
 });
 
