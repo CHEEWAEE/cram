@@ -1,38 +1,31 @@
-/* Cram is built from a ruled index card: white stock, pale blue lines, one red
-   line across the top, typed in blue-black ink, lying on a cool grey desk.
-   Highlighter yellow marks whatever is selected or being asked. The rating
-   colours are the red / yellow / green tabs of a Leitner card box. */
+/* Cram looks like a calm phone app: a soft grey ground, white rounded sheets
+   on it, one blue for the thing to press, and a near-black panel for the main
+   action on a screen. The rating colours stay red / amber / blue, told apart
+   by lightness as well as hue. */
 :root {
-  --bg: #dce2ea; /* the desk */
-  --surface: #ffffff; /* card stock */
-  --surface-2: #eef2f7; /* wells: inputs, tracks */
-  --text-h: #16223d; /* blue-black ink */
-  --text: #56627a;
-  --border: #c3ccd9;
-  --accent: #1f3f99; /* fountain-pen blue: links, focus */
-  --accent-bg: rgba(31, 63, 153, 0.08);
-  --accent-border: rgba(31, 63, 153, 0.4);
-  --ink-hover: #26375f;
-  --on-ink: #ffffff;
-  --rule: #a8c2ec; /* the ruled lines */
-  --margin: #dd3b41; /* the red header line */
-  --hl: #ffe45e; /* highlighter */
-  --hl-soft: #fff5bf;
-  --tape: #fbfcfd; /* correction tape over image boxes */
-  --bad: #c23030;
-  --meh: #8a6400;
-  --good: #1b7a4a;
-  --bad-bg: #fbe0e0;
-  --meh-bg: #fff1b8;
-  --good-bg: #d8f0e2;
-  /* Paper on a desk: a hard edge right under the card, a soft lift below. */
-  --shadow:
-    0 1px 0 rgba(22, 34, 61, 0.1), 0 10px 22px -14px rgba(22, 34, 61, 0.45);
+  --bg: #f2f3f6;
+  --surface: #ffffff; /* sheets, rows, cards */
+  --surface-2: #e8ebf0; /* fills: inputs, chips, tracks */
+  --text-h: #15181e;
+  --text: #5b6271;
+  --border: #dde1e8;
+  --accent: #2f54eb;
+  --accent-bg: rgba(47, 84, 235, 0.1);
+  --on-accent: #ffffff;
+  --panel: #15181e; /* the one dark block per screen */
+  --on-panel: #ffffff;
+  --on-panel-dim: #b9c0ce;
+  --tape: #e8ebf0; /* the covers over image boxes */
+  --bad: #b4232f;
+  --meh: #7a5200;
+  --good: #17794a;
+  --bad-bg: #fde7e9;
+  --meh-bg: #fff1cc;
+  --good-bg: #ddf3e6;
+  --lift: 0 1px 2px rgba(21, 24, 30, 0.05);
+  --float: 0 18px 36px -14px rgba(21, 24, 30, 0.35);
 
-  --sans: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --type: 'Courier Prime', 'Courier New', ui-monospace, monospace;
-  --heading: var(--sans);
-  --mono: var(--type);
+  --sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   font: 16px/1.5 var(--sans);
   color-scheme: light dark;
@@ -46,58 +39,52 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1626;
-    --surface: #18233b;
-    --surface-2: #121b30;
-    --text-h: #e9eef7;
-    --text: #9ba8c0;
-    --border: #2c3b59;
-    --accent: #93b2ff;
-    --accent-bg: rgba(147, 178, 255, 0.12);
-    --accent-border: rgba(147, 178, 255, 0.45);
-    --ink-hover: #ffffff;
-    --on-ink: #0f1626;
-    --rule: rgba(147, 178, 255, 0.16);
-    --margin: #e8676c;
-    --hl: #f2d44a;
-    --hl-soft: rgba(242, 212, 74, 0.16);
-    --tape: #26324d;
-    --bad: #f27878;
-    --meh: #e8b83e;
-    --good: #52c78f;
-    --bad-bg: rgba(242, 120, 120, 0.14);
-    --meh-bg: rgba(232, 184, 62, 0.14);
-    --good-bg: rgba(82, 199, 143, 0.14);
-    --shadow:
-      0 1px 0 rgba(0, 0, 0, 0.35), 0 12px 24px -14px rgba(0, 0, 0, 0.8);
+    --bg: #0e1014;
+    --surface: #1a1d24;
+    --surface-2: #262a33;
+    --text-h: #f1f3f7;
+    --text: #9aa2b2;
+    --border: #2e333d;
+    --accent: #7c95ff;
+    --accent-bg: rgba(124, 149, 255, 0.14);
+    --on-accent: #0e1014;
+    --panel: #2a2f3a;
+    --on-panel: #ffffff;
+    --on-panel-dim: #b4bbc9;
+    --tape: #323844;
+    --bad: #ff8a95;
+    --meh: #f2c25b;
+    --good: #5cd49a;
+    --bad-bg: rgba(255, 138, 149, 0.14);
+    --meh-bg: rgba(242, 194, 91, 0.14);
+    --good-bg: rgba(92, 212, 154, 0.14);
+    --lift: none;
+    --float: 0 18px 36px -14px rgba(0, 0, 0, 0.8);
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0f1626;
-  --surface: #18233b;
-  --surface-2: #121b30;
-  --text-h: #e9eef7;
-  --text: #9ba8c0;
-  --border: #2c3b59;
-  --accent: #93b2ff;
-  --accent-bg: rgba(147, 178, 255, 0.12);
-  --accent-border: rgba(147, 178, 255, 0.45);
-  --ink-hover: #ffffff;
-  --on-ink: #0f1626;
-  --rule: rgba(147, 178, 255, 0.16);
-  --margin: #e8676c;
-  --hl: #f2d44a;
-  --hl-soft: rgba(242, 212, 74, 0.16);
-  --tape: #26324d;
-  --bad: #f27878;
-  --meh: #e8b83e;
-  --good: #52c78f;
-  --bad-bg: rgba(242, 120, 120, 0.14);
-  --meh-bg: rgba(232, 184, 62, 0.14);
-  --good-bg: rgba(82, 199, 143, 0.14);
-  --shadow:
-    0 1px 0 rgba(0, 0, 0, 0.35), 0 12px 24px -14px rgba(0, 0, 0, 0.8);
+  --bg: #0e1014;
+  --surface: #1a1d24;
+  --surface-2: #262a33;
+  --text-h: #f1f3f7;
+  --text: #9aa2b2;
+  --border: #2e333d;
+  --accent: #7c95ff;
+  --accent-bg: rgba(124, 149, 255, 0.14);
+  --on-accent: #0e1014;
+  --panel: #2a2f3a;
+  --on-panel: #ffffff;
+  --on-panel-dim: #b4bbc9;
+  --tape: #323844;
+  --bad: #ff8a95;
+  --meh: #f2c25b;
+  --good: #5cd49a;
+  --bad-bg: rgba(255, 138, 149, 0.14);
+  --meh-bg: rgba(242, 194, 91, 0.14);
+  --good-bg: rgba(92, 212, 154, 0.14);
+  --lift: none;
+  --float: 0 18px 36px -14px rgba(0, 0, 0, 0.8);
 }
 
 body {
@@ -118,10 +105,10 @@ body {
 
 h1,
 h2 {
-  font-family: var(--heading);
+  font-family: var(--sans);
   font-weight: 700;
   color: var(--text-h);
-  letter-spacing: 0;
+  letter-spacing: -0.02em;
 }
 
 h1 {
@@ -141,8 +128,7 @@ p {
 }
 
 ::selection {
-  background: var(--hl);
-  color: #16223d;
+  background: rgba(47, 84, 235, 0.22);
 }
 
 :focus-visible {

@@ -15,8 +15,8 @@ export default defineConfig({
         description: 'Flashcards that let you actually cram.',
         start_url: '/',
         display: 'standalone',
-        background_color: '#dce2ea',
-        theme_color: '#dce2ea',
+        background_color: '#f2f3f6',
+        theme_color: '#f2f3f6',
         icons: [
           { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },

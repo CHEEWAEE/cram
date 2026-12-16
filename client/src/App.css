@@ -1,17 +1,18 @@
-/* Shapes: paper (cards, panels) has barely-rounded 3px corners like real card
-   stock; controls get 7px; folder dividers are tabs, rounded on top only. */
+/* Shapes: sheets and rows are rounded 18-28px like a phone app's grouped
+   lists; small controls are full pills; fields are filled, not outlined. */
 
-/* ---- index card pieces, shared by several screens ---- */
-
-/* The strip above the red line where a card's topic is typed. */
+/* A deck's name as a small tag, on the study card and the login demo. */
 .index-head {
-  display: block;
-  padding: 0 0 6px;
-  border-bottom: 2px solid var(--margin);
-  font-family: var(--type);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
+  display: inline-block;
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -23,24 +24,31 @@
   position: fixed;
   top: 16px;
   right: 16px;
-  border: 1px solid var(--border);
+  border: none;
   background: var(--surface);
   color: var(--text-h);
-  border-radius: 7px;
-  padding: 7px 12px;
+  border-radius: 999px;
+  padding: 9px 14px;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
+  box-shadow: var(--lift);
 }
 
 .theme-toggle:hover {
-  border-color: var(--text-h);
+  background: var(--surface-2);
 }
 
 .theme-toggle-inline {
   position: static;
   flex: none;
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+.theme-toggle-inline:hover {
+  background: var(--border);
 }
 
 .install-prompt {
@@ -49,15 +57,15 @@
   left: 50%;
   transform: translateX(-50%);
   border: none;
-  background: var(--text-h);
-  color: var(--on-ink);
-  border-radius: 7px;
-  padding: 12px 22px;
+  background: var(--panel);
+  color: var(--on-panel);
+  border-radius: 999px;
+  padding: 13px 24px;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow: var(--float);
   z-index: 50;
 }
 
@@ -72,13 +80,18 @@
 
 .auth-button {
   flex: 1;
-  padding: 12px 0;
-  border-radius: 7px;
+  padding: 13px 0;
+  border: none;
+  border-radius: 14px;
   font-family: inherit;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, transform 100ms ease;
+}
+
+.auth-button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .auth-button:disabled {
@@ -87,24 +100,21 @@
 }
 
 .auth-button-primary {
-  border: 1.5px solid var(--text-h);
-  background: var(--text-h);
-  color: var(--on-ink);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .auth-button-primary:hover:not(:disabled) {
-  background: var(--ink-hover);
-  border-color: var(--ink-hover);
+  filter: brightness(1.08);
 }
 
 .auth-button-secondary {
-  border: 1.5px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text-h);
 }
 
 .auth-button-secondary:hover:not(:disabled) {
-  border-color: var(--text-h);
+  background: var(--border);
 }
 
 .auth-link {
@@ -113,6 +123,7 @@
   padding: 0;
   font-family: inherit;
   font-size: 14px;
+  font-weight: 500;
   color: var(--text);
   cursor: pointer;
   text-align: center;
@@ -120,14 +131,15 @@
 
 .auth-link:hover {
   color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .inline-link {
   display: inline;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
+}
+
+.inline-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -140,43 +152,54 @@
 }
 
 .icon-button {
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: none;
+  background: var(--surface-2);
   color: var(--text-h);
-  border-radius: 7px;
-  padding: 6px 12px;
+  border-radius: 999px;
+  padding: 7px 13px;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .icon-button:hover {
-  border-color: var(--text-h);
+  background: var(--border);
 }
 
 .icon-button-danger {
   color: var(--bad);
 }
 
-.icon-button-danger:hover {
-  border-color: var(--bad);
+/* Shown only on phones, in place of the words (see the small-screen rules). */
+.row-action-icon {
+  display: none;
 }
 
-/* Plain boxed fields: search, sort, deck edits, box answers. */
+.icon-button-danger:hover {
+  background: var(--bad-bg);
+}
+
+/* Plain fields: search, sort, deck edits, box answers. */
 .deck-search,
 .deck-sort,
 .deck-row-editing input,
 .occl-labels input,
 .folder-rename {
   font-family: inherit;
-  font-size: 15px;
-  padding: 10px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 7px;
+  font-size: 16px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text-h);
   box-sizing: border-box;
+}
+
+.deck-row-editing input,
+.deck-row-editing .deck-sort,
+.occl-labels input {
+  background: var(--surface-2);
 }
 
 .deck-search:focus,
@@ -185,15 +208,16 @@
 .occl-labels input:focus,
 .folder-rename:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
   outline: none;
 }
 
 .notice {
   font-size: 14px;
   color: var(--text-h);
-  background: var(--hl-soft);
-  border-radius: 3px;
-  padding: 10px 14px;
+  background: var(--accent-bg);
+  border-radius: 14px;
+  padding: 12px 16px;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -214,13 +238,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .auth-header h1 {
   margin: 0;
-  font-family: var(--type);
   font-size: 40px;
+  letter-spacing: -0.04em;
 }
 
 .auth-tagline {
@@ -228,59 +252,56 @@
   color: var(--text);
 }
 
-/* The form is written on an index card: a red line near the top, and the
-   fields sit on ruled lines rather than in boxes. */
 .auth-card {
   width: 380px;
   max-width: 100%;
-  background:
-    linear-gradient(var(--margin), var(--margin)) 0 22px / 100% 2px no-repeat,
-    var(--surface);
-  border-radius: 3px;
-  box-shadow: var(--shadow);
-  padding: 42px 32px 20px;
+  background: var(--surface);
+  border-radius: 24px;
+  box-shadow: var(--lift);
+  padding: 28px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   text-align: left;
 }
 
 .auth-field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 14px;
-  font-weight: 700;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text);
 }
 
 .auth-field input {
-  font-family: var(--type);
-  font-size: 18px;
-  padding: 6px 2px;
-  border: none;
-  border-bottom: 1.5px solid var(--rule);
-  border-radius: 0;
-  background: transparent;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
   color: var(--text-h);
   outline: none;
 }
 
 .auth-field input::placeholder {
   color: var(--text);
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 .auth-field input:focus {
-  border-bottom-color: var(--accent);
-  box-shadow: 0 1.5px 0 var(--accent);
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
 .auth-actions {
   display: flex;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .auth-footer {
@@ -294,8 +315,6 @@
 
 .auth-footer a:hover {
   color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .landing {
@@ -316,47 +335,47 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 28px;
+  gap: 36px;
   text-align: left;
 }
 
-/* The wordmark is typed, like everything written on a card. */
 .landing-title {
   margin: 0;
-  font-family: var(--type);
   font-size: 88px;
   font-weight: 700;
-  letter-spacing: -2px;
+  letter-spacing: -0.05em;
   line-height: 0.9;
 }
 
+/* A study card with the next two peeking out underneath it. */
 .demo-stack {
   position: relative;
   width: 320px;
-  height: 192px;
-  margin-left: 10px;
+  height: 200px;
   perspective: 1000px;
 }
 
 .demo-card {
   position: absolute;
   inset: 0;
-  border-radius: 3px;
+  border-radius: 24px;
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .demo-card-back2 {
-  transform: rotate(-6deg) translate(-12px, 8px);
+  inset: auto 28px -16px;
+  height: 40px;
+  background: var(--surface-2);
 }
 
 .demo-card-back1 {
-  transform: rotate(3deg) translate(10px, 2px);
+  inset: auto 14px -8px;
+  height: 40px;
+  border: 1px solid var(--border);
 }
 
 .demo-card-top {
   background: none;
-  box-shadow: none;
   transform-style: preserve-3d;
   animation: demo-flip 7s cubic-bezier(0.3, 0.9, 0.3, 1) infinite;
 }
@@ -366,42 +385,33 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 22px;
-  border-radius: 3px;
+  justify-content: center;
+  padding: 52px 24px 24px;
+  border-radius: 24px;
+  border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--shadow);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-sizing: border-box;
 }
 
-/* Rules start where the typed text's first baseline lands, so it sits on them. */
-.demo-face-front {
-  background:
-    repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px) 0 58px / 100% calc(100% - 58px) no-repeat,
-    var(--surface);
-}
-
 .demo-face .index-head {
-  margin: 0 -22px;
-  padding-left: 22px;
+  position: absolute;
+  top: 18px;
+  left: 20px;
 }
 
 .demo-face-back {
   transform: rotateY(180deg);
-  justify-content: center;
+  padding-top: 24px;
 }
 
 .demo-text {
-  font-family: var(--type);
-  font-size: 22px;
-  line-height: 28px;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-h);
-  text-align: left;
-}
-
-.demo-face-back .demo-text {
   text-align: center;
 }
 
@@ -424,7 +434,7 @@
 
   .landing-main {
     flex-direction: column;
-    gap: 36px;
+    gap: 40px;
   }
 
   .landing-hero {
@@ -437,13 +447,12 @@
   }
 
   .demo-stack {
-    width: 264px;
-    height: 160px;
-    margin-left: 0;
+    width: 272px;
+    height: 168px;
   }
 
   .demo-text {
-    font-size: 19px;
+    font-size: 20px;
   }
 }
 
@@ -458,7 +467,13 @@
 }
 
 .check-email-icon {
-  font-size: 36px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: var(--accent-bg);
+  font-size: 28px;
   line-height: 1;
   color: var(--accent);
 }
@@ -469,7 +484,7 @@
 }
 
 .check-email-text strong {
-  font-family: var(--type);
+  font-weight: 600;
   color: var(--text-h);
   overflow-wrap: anywhere;
 }
@@ -489,15 +504,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 32px;
-  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
 }
 
 .app-brand {
-  font-family: var(--type);
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.04em;
   color: var(--text-h);
   text-decoration: none;
 }
@@ -505,29 +518,36 @@
 .app-topbar-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+}
+
+.app-topbar-right .auth-tagline {
+  margin-right: 6px;
 }
 
 .app-topbar-right .auth-button {
   flex: none;
-  padding: 7px 16px;
-  font-size: 14px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 13px;
 }
 
 .decks-page {
   max-width: 720px;
   width: 100%;
   margin: 0 auto;
-  padding: 40px 24px 64px;
+  padding: 16px 24px 64px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .decks-page h2 {
   margin: 0;
-  font-size: 28px;
+  font-size: 34px;
+  letter-spacing: -0.03em;
+  text-align: left;
 }
 
 .decks-header {
@@ -539,8 +559,9 @@
 
 .decks-header-left {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -560,17 +581,17 @@
   flex-shrink: 0;
 }
 
-/* ---- folders: card-box divider tabs ---- */
+/* ---- folders: a row of pills ---- */
 .folder-bar {
-  /* Above a dragged deck, so the tab it's dropping onto stays visible. */
+  /* Above a dragged deck, so the pill it's dropping onto stays visible. */
   position: relative;
   z-index: 30;
   display: flex;
-  align-items: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
   overflow-x: auto;
-  padding-top: 6px;
-  border-bottom: 1.5px solid var(--text-h);
+  padding: 4px 2px;
+  margin: -4px -2px;
   scrollbar-width: none;
 }
 
@@ -582,80 +603,81 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px 7px;
-  border: 1.5px solid var(--border);
-  border-bottom: none;
-  border-radius: 7px 7px 0 0;
-  background: var(--surface-2);
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface);
   font-family: inherit;
   font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--text-h);
   cursor: pointer;
-  transition: transform 140ms ease, background 140ms ease;
+  box-sizing: border-box;
+  transition: transform 140ms ease, background 140ms ease, color 140ms ease;
 }
 
 .folder-chip:hover {
-  color: var(--text-h);
+  background: var(--surface-2);
 }
 
-.folder-chip-active {
-  background: var(--hl);
-  border-color: var(--text-h);
-  color: #16223d;
-  padding-bottom: 9px;
+/* Ink-coloured in either theme: dark in light mode, white in dark mode. */
+.folder-chip-active,
+.folder-chip-active:hover {
+  background: var(--text-h);
+  color: var(--bg);
 }
 
 .folder-count {
-  font-family: var(--type);
-  font-weight: 400;
+  font-weight: 500;
   font-size: 13px;
-  opacity: 0.75;
+  opacity: 0.65;
 }
 
 .folder-chip-new {
-  border-style: dashed dashed none;
+  border: 1px dashed var(--border);
   background: transparent;
+  color: var(--text);
 }
 
 .folder-input {
-  width: 160px;
+  width: 170px;
   cursor: text;
+  font-weight: 500;
   background: var(--surface);
   border-color: var(--accent);
-  color: var(--text-h);
   outline: none;
 }
 
 .folder-chip-droppable {
-  border-style: dashed dashed none;
-  border-color: var(--text-h);
+  border: 1px dashed var(--accent);
 }
 
-/* A divider lifts when a deck is held over it, ready to take it. */
-.folder-chip-over {
-  background: var(--hl);
-  border-style: solid solid none;
-  color: #16223d;
-  transform: translateY(-5px);
+/* A pill swells when a deck is held over it, ready to take it. */
+.folder-chip-over,
+.folder-chip-over:hover {
+  background: var(--accent);
+  border-style: solid;
+  color: var(--on-accent);
+  transform: scale(1.06);
 }
 
 .folder-rename {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   min-width: 0;
   flex: 1;
-  max-width: 320px;
+  max-width: 340px;
 }
 
 .deck-folder-tag {
-  padding: 1px 8px;
-  border-radius: 3px;
-  background: var(--hl-soft);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
   color: var(--text-h);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .deck-tools {
@@ -668,84 +690,111 @@
   min-width: 0;
 }
 
-/* ---- deck list: each deck is an index card on its stack ---- */
+/* ---- deck list: rounded rows, each with a coloured icon ---- */
 .deck-list,
 .card-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 
 .deck-row {
   position: relative;
   display: flex;
-  align-items: stretch;
-  gap: 4px;
-  padding: 0 14px 0 4px;
-  background:
-    linear-gradient(var(--margin), var(--margin)) 0 46px / 100% 2px no-repeat,
-    var(--surface);
-  border-radius: 3px;
-  box-shadow: var(--shadow);
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px 12px 4px;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--lift);
   text-align: left;
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-/* Card edges peeking out behind a deck: more edges, more cards. */
-.deck-row[data-stack="1"] {
-  box-shadow: var(--shadow), 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--border);
-}
-
-.deck-row[data-stack="2"] {
-  box-shadow: var(--shadow), 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--border),
-    8px 8px 0 -1px var(--surface), 8px 8px 0 0 var(--border);
-}
-
-.deck-row[data-stack="3"] {
-  box-shadow: var(--shadow), 4px 4px 0 -1px var(--surface), 4px 4px 0 0 var(--border),
-    8px 8px 0 -1px var(--surface), 8px 8px 0 0 var(--border),
-    12px 12px 0 -1px var(--surface), 12px 12px 0 0 var(--border);
-}
-
-/* Two classes, so it outranks the stack edges above while held. */
+/* Two classes, so it outranks the row's resting shadow while held. */
 .deck-row.deck-row-dragging {
   z-index: 20;
   transition: box-shadow 160ms ease;
-  box-shadow: 0 18px 36px -16px rgba(22, 34, 61, 0.55);
+  box-shadow: var(--float);
 }
+
+.deck-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--tint-bg);
+  color: var(--tint);
+}
+
+/* Deck colours, picked from the deck's id so each keeps its own. */
+.tint-0 { --tint: #2f54eb; --tint-bg: #e3e9ff; }
+.tint-1 { --tint: #b4232f; --tint-bg: #fde7e9; }
+.tint-2 { --tint: #17794a; --tint-bg: #ddf3e6; }
+.tint-3 { --tint: #7a5200; --tint-bg: #fff1cc; }
+.tint-4 { --tint: #7a2fc4; --tint-bg: #f1e6fd; }
+.tint-5 { --tint: #0b6c80; --tint-bg: #dcf2f6; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tint-0 { --tint: #9db0ff; --tint-bg: rgba(124, 149, 255, 0.16); }
+  :root:not([data-theme="light"]) .tint-1 { --tint: #ff9ca5; --tint-bg: rgba(255, 138, 149, 0.16); }
+  :root:not([data-theme="light"]) .tint-2 { --tint: #6fdca8; --tint-bg: rgba(92, 212, 154, 0.16); }
+  :root:not([data-theme="light"]) .tint-3 { --tint: #f5cd73; --tint-bg: rgba(242, 194, 91, 0.16); }
+  :root:not([data-theme="light"]) .tint-4 { --tint: #cfa6ff; --tint-bg: rgba(190, 140, 255, 0.16); }
+  :root:not([data-theme="light"]) .tint-5 { --tint: #74d3e6; --tint-bg: rgba(90, 200, 225, 0.16); }
+}
+
+:root[data-theme="dark"] .tint-0 { --tint: #9db0ff; --tint-bg: rgba(124, 149, 255, 0.16); }
+:root[data-theme="dark"] .tint-1 { --tint: #ff9ca5; --tint-bg: rgba(255, 138, 149, 0.16); }
+:root[data-theme="dark"] .tint-2 { --tint: #6fdca8; --tint-bg: rgba(92, 212, 154, 0.16); }
+:root[data-theme="dark"] .tint-3 { --tint: #f5cd73; --tint-bg: rgba(242, 194, 91, 0.16); }
+:root[data-theme="dark"] .tint-4 { --tint: #cfa6ff; --tint-bg: rgba(190, 140, 255, 0.16); }
+:root[data-theme="dark"] .tint-5 { --tint: #74d3e6; --tint-bg: rgba(90, 200, 225, 0.16); }
 
 .deck-row-main {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 14px;
   text-align: left;
   background: none;
   border: none;
-  padding: 0 8px 14px;
+  padding: 0 4px 0 0;
   font-family: inherit;
   color: inherit;
   cursor: pointer;
 }
 
+.deck-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Names wrap rather than get cut off: on a phone the row is narrow. */
 .deck-title {
   display: block;
-  height: 46px;
-  line-height: 50px;
-  font-family: var(--type);
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   color: var(--text-h);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .deck-description {
-  margin-top: 4px;
-  font-size: 15px;
-  color: var(--text-h);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
 }
 
 .deck-meta {
@@ -757,22 +806,10 @@
   color: var(--text);
 }
 
-.deck-row-main > .deck-meta:nth-child(2) {
-  margin-top: 6px;
-}
-
-.deck-row .row-actions {
-  align-self: flex-start;
-  height: 46px;
-}
-
-/* Sits in the title strip, beside the deck name, so the red line never
-   crosses it. */
 .drag-handle {
   flex: none;
-  align-self: flex-start;
   width: 26px;
-  height: 46px;
+  height: 44px;
   padding: 0;
   border: none;
   background: none;
@@ -781,7 +818,7 @@
   line-height: 1;
   cursor: grab;
   touch-action: none;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .drag-handle:hover,
@@ -800,20 +837,19 @@
   flex-direction: column;
   gap: 10px;
   background: var(--surface);
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px var(--accent), var(--shadow);
-  padding: 18px 20px;
+  border-radius: 20px;
+  box-shadow: 0 0 0 2px var(--accent);
+  padding: 18px;
   box-sizing: border-box;
   text-align: left;
 }
 
 .strength-bar {
   display: inline-block;
-  width: 64px;
+  width: 56px;
   height: 6px;
-  border-radius: 1px;
+  border-radius: 3px;
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
   vertical-align: middle;
 }
@@ -821,6 +857,7 @@
 .strength-bar-fill {
   display: block;
   height: 100%;
+  border-radius: 3px;
   background: var(--good);
 }
 
@@ -833,28 +870,31 @@
 }
 
 /* ---- a deck's own page ---- */
+/* "Study all" takes the first row; the other modes share the next evenly. */
 .study-modes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .study-mode {
+  flex: 1 1 150px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 14px 16px;
-  border: 1.5px solid var(--border);
-  border-radius: 7px;
+  padding: 16px 18px;
+  border: none;
+  border-radius: 18px;
   background: var(--surface);
+  box-shadow: var(--lift);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .study-mode:hover:not(:disabled) {
-  border-color: var(--text-h);
+  background: var(--surface-2);
 }
 
 .study-mode:disabled {
@@ -862,64 +902,81 @@
   opacity: 0.5;
 }
 
+/* "Study all" is the screen's main action: a dark panel across the top. */
 .study-mode-primary {
-  background: var(--text-h);
-  border-color: var(--text-h);
+  flex-basis: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--panel);
 }
 
 .study-mode-primary:hover:not(:disabled) {
-  background: var(--ink-hover);
-  border-color: var(--ink-hover);
+  background: var(--panel);
+  filter: brightness(1.15);
 }
 
 .study-mode-name {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-h);
 }
 
 .study-mode-sub {
-  font-family: var(--type);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
 }
 
-.study-mode-primary .study-mode-name,
+.study-mode-primary .study-mode-name {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--on-panel);
+}
+
 .study-mode-primary .study-mode-sub {
-  color: var(--on-ink);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--on-panel);
+  color: var(--panel);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .reverse-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   align-self: flex-start;
   font-size: 14px;
   color: var(--text-h);
   cursor: pointer;
-  margin-top: -10px;
+  margin-top: -6px;
 }
 
 .reverse-toggle input {
-  accent-color: var(--text-h);
-  width: 16px;
-  height: 16px;
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
 }
 
 .card-row {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   background: var(--surface);
-  border-radius: 3px;
-  box-shadow: var(--shadow);
+  border-radius: 18px;
+  box-shadow: var(--lift);
   padding: 16px 18px 12px;
   text-align: left;
 }
 
 .card-row .row-actions {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .card-row .strength-bar {
@@ -929,9 +986,8 @@
 
 .card-front {
   white-space: pre-wrap;
-  font-family: var(--type);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--text-h);
 }
 
@@ -948,7 +1004,7 @@
   max-height: 120px;
   width: auto;
   object-fit: contain;
-  border-radius: 2px;
+  border-radius: 10px;
 }
 
 .create-deck-form,
@@ -956,16 +1012,12 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: var(--surface-2);
-  border: 1.5px dashed var(--border);
-  border-radius: 3px;
-  padding: 22px;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: var(--lift);
+  padding: 20px;
   box-sizing: border-box;
   text-align: left;
-}
-
-.create-deck-form .auth-field input {
-  font-size: 17px;
 }
 
 .kind-switch {
@@ -973,18 +1025,18 @@
   align-self: flex-start;
   padding: 3px;
   gap: 2px;
-  border-radius: 7px;
-  background: var(--bg);
+  border-radius: 12px;
+  background: var(--surface-2);
 }
 
 .kind-switch button {
   border: none;
   background: none;
-  padding: 7px 14px;
-  border-radius: 5px;
+  padding: 8px 16px;
+  border-radius: 9px;
   font-family: inherit;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
   cursor: pointer;
 }
@@ -992,13 +1044,13 @@
 .kind-switch .kind-active {
   background: var(--surface);
   color: var(--text-h);
-  box-shadow: 0 1px 0 rgba(22, 34, 61, 0.15);
+  box-shadow: 0 1px 3px rgba(21, 24, 30, 0.12);
 }
 
 .card-sides {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 10px;
 }
 
 @media (max-width: 560px) {
@@ -1007,27 +1059,28 @@
   }
 }
 
-/* Each side box is a side of an index card: the front is ruled under a red
-   line, the back is plain, just like the cards you study. */
 .side-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 160px;
+  min-height: 150px;
   padding: 12px 16px 14px;
-  border-radius: 3px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--surface-2);
+  box-sizing: border-box;
   text-align: left;
 }
 
 .side-field:focus-within {
-  box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
 .side-field-drag {
-  box-shadow: 0 0 0 2px var(--accent), var(--shadow);
-  background: var(--hl-soft);
+  border-color: var(--accent);
+  background: var(--accent-bg);
 }
 
 .side-field-head {
@@ -1035,17 +1088,11 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 6px;
-}
-
-.card-sides > .side-field:first-child .side-field-head {
-  border-bottom: 2px solid var(--margin);
 }
 
 .side-field-label {
-  font-family: var(--type);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -1055,7 +1102,7 @@
   padding: 2px 0;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
   cursor: pointer;
 }
@@ -1075,18 +1122,18 @@
   display: block;
   max-width: 100%;
   max-height: 160px;
-  border-radius: 2px;
+  border-radius: 10px;
 }
 
 .side-field-remove {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border: none;
-  border-radius: 7px;
-  background: rgba(22, 34, 61, 0.75);
+  border-radius: 13px;
+  background: rgba(21, 24, 30, 0.72);
   color: #fff;
   font-size: 15px;
   line-height: 1;
@@ -1103,21 +1150,15 @@
   outline: none;
   padding: 0;
   background: none;
-  font-family: var(--type);
+  font-family: inherit;
   font-size: 17px;
-  line-height: 28px;
+  line-height: 1.5;
   color: var(--text-h);
-}
-
-/* Lines that scroll with the text, so writing always sits on a rule. */
-.card-sides > .side-field:first-child .side-field-text {
-  background: repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px);
-  background-attachment: local;
 }
 
 .side-field-text::placeholder {
   color: var(--text);
-  opacity: 0.6;
+  opacity: 0.75;
 }
 
 .import-panel {
@@ -1125,8 +1166,8 @@
   flex-direction: column;
   gap: 12px;
   background: var(--surface);
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px var(--text-h), var(--shadow);
+  border-radius: 22px;
+  box-shadow: 0 0 0 2px var(--accent);
   padding: 18px 20px;
   text-align: left;
 }
@@ -1135,30 +1176,32 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  border-bottom: 2px solid var(--margin);
-  padding-bottom: 6px;
 }
 
 .import-head .side-field-label {
-  font-size: 15px;
+  font-size: 17px;
+  color: var(--text-h);
 }
 
 .import-text {
   width: 100%;
   box-sizing: border-box;
-  font-family: var(--type);
+  font-family: inherit;
   font-size: 15px;
-  line-height: 28px;
-  padding: 0 2px;
-  border: none;
-  background: repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px);
-  background-attachment: local;
+  line-height: 1.6;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--surface-2);
   color: var(--text-h);
   resize: vertical;
 }
 
 .import-text:focus {
   outline: none;
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
 .import-preview {
@@ -1171,9 +1214,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: var(--surface-2);
-  border-radius: 3px;
+  border-radius: 12px;
 }
 
 /* ---- image boxes ---- */
@@ -1193,31 +1236,29 @@
   display: block;
   max-width: 100%;
   max-height: 340px;
-  border-radius: 2px;
+  border-radius: 10px;
   pointer-events: none;
 }
 
-/* Covered parts look like strips of correction tape. */
 .occl-box {
   position: absolute;
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  border-radius: 1px;
+  border-radius: 5px;
   background: var(--tape);
   border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(22, 34, 61, 0.18);
   color: var(--text);
-  font-family: var(--type);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
+/* The box being asked about. */
 .occl-box-target {
-  background: var(--hl);
-  border-color: #c9a900;
-  color: #16223d;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
   font-size: 14px;
   overflow: hidden;
 }
@@ -1225,7 +1266,6 @@
 .occl-box-revealed {
   background: transparent;
   border: 2.5px solid var(--good);
-  box-shadow: none;
 }
 
 .occl-thumb {
@@ -1243,7 +1283,7 @@
   gap: 12px;
   padding: 32px 16px;
   border: 1.5px dashed var(--border);
-  border-radius: 3px;
+  border-radius: 16px;
   background: var(--surface);
   font-size: 15px;
   color: var(--text);
@@ -1251,7 +1291,7 @@
 
 .occl-pick .auth-button {
   flex: none;
-  padding: 10px 18px;
+  padding: 11px 20px;
 }
 
 .occl-editor {
@@ -1278,7 +1318,6 @@
 .occl-box-draft {
   background: var(--accent-bg);
   border: 2px dashed var(--accent);
-  box-shadow: none;
 }
 
 .occl-labels {
@@ -1295,32 +1334,30 @@
   align-items: center;
   gap: 8px;
   padding: 4px;
-  border-radius: 3px;
+  border-radius: 12px;
 }
 
 .occl-labels .occl-label-selected {
-  background: var(--hl-soft);
+  background: var(--accent-bg);
 }
 
 .occl-labels input {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 9px 12px;
 }
 
 .occl-num {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 1px;
+  border-radius: 8px;
   background: var(--tape);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-family: var(--type);
+  color: var(--text-h);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .occl-actions {
@@ -1329,12 +1366,12 @@
 
 .occl-actions .auth-button {
   flex: 1 1 120px;
-  padding: 11px 14px;
+  padding: 12px 14px;
 }
 
 /* ---- studying ---- */
 .study-page {
-  gap: 20px;
+  gap: 18px;
   overflow-x: clip;
 }
 
@@ -1346,34 +1383,63 @@
 }
 
 .study-deck-title {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 16px;
   color: var(--text-h);
 }
 
 .study-progress-label {
-  font-family: var(--type);
   font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
 .study-progress-bar {
   width: 100%;
-  height: 4px;
-  background: var(--border);
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
   overflow: hidden;
-  margin-top: -12px;
+  margin-top: -6px;
 }
 
 .study-progress-fill {
   height: 100%;
-  background: var(--text-h);
+  border-radius: 4px;
+  background: var(--accent);
   transition: width 0.3s ease;
 }
 
+/* Two card edges sit under the current card, so it reads as a pile. */
 .study-stage {
+  position: relative;
   perspective: 1400px;
-  padding: 8px 0;
+  padding: 8px 0 22px;
+}
+
+.study-stage::before,
+.study-stage::after {
+  content: "";
+  position: absolute;
+  height: 48px;
+  border-radius: 26px;
+}
+
+/* Painted in order: the far edge first, then the near one over it. */
+.study-stage::before {
+  bottom: 6px;
+  left: max(22px, calc(50% - 296px));
+  right: max(22px, calc(50% - 296px));
+  background: var(--surface-2);
+}
+
+.study-stage::after {
+  bottom: 14px;
+  left: max(10px, calc(50% - 310px));
+  right: max(10px, calc(50% - 310px));
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 /* The outer card follows the finger while dragging; the inner one does the
@@ -1381,6 +1447,7 @@
    taller side. */
 .study-card {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
@@ -1414,59 +1481,45 @@
   transform: rotateY(180deg);
 }
 
-/* A 5x3 index card, scaled up. The front is ruled below the red line; the
-   back is plain, as real cards are. */
 .study-face {
+  position: relative;
   grid-area: 1 / 1;
   aspect-ratio: 5 / 3;
-  min-height: 280px;
+  min-height: 300px;
   background: var(--surface);
-  border-radius: 3px;
-  box-shadow: var(--shadow);
-  padding: 22px 32px 28px;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 68px 32px 36px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 16px;
-  text-align: left;
+  text-align: center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
-.study-face-front {
-  background:
-    repeating-linear-gradient(transparent 0 35px, var(--rule) 35px 36px) 0 64px / 100% calc(100% - 64px) no-repeat,
-    var(--surface);
-}
-
 .study-face-back {
   transform: rotateY(180deg);
-  justify-content: center;
+  padding-top: 36px;
 }
 
 .study-card-head {
-  font-size: 15px;
-  margin: 0 -32px;
-  padding-left: 32px;
-  padding-right: 96px; /* clear of the Edit button */
-}
-
-/* A diagram needs plain stock; rules behind it are just noise. */
-.study-face-front:has(.occl) {
-  background: var(--surface);
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  max-width: calc(100% - 120px); /* clear of the Edit button */
 }
 
 .study-card-text {
-  font-family: var(--type);
-  font-size: 24px;
-  line-height: 36px;
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-h);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.study-face-back .study-card-text {
-  text-align: center;
 }
 
 .study-card-image {
@@ -1474,7 +1527,7 @@
   max-height: 240px;
   align-self: center;
   object-fit: contain;
-  border-radius: 2px;
+  border-radius: 12px;
   pointer-events: none;
 }
 
@@ -1486,33 +1539,32 @@
   position: absolute;
   top: 16px;
   right: 18px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: none;
+  background: var(--surface-2);
   color: var(--text-h);
-  border-radius: 7px;
-  padding: 3px 10px;
+  border-radius: 999px;
+  padding: 6px 13px;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .study-card-edit:hover {
-  border-color: var(--text-h);
+  background: var(--border);
 }
 
-/* A rubber stamp for the rating a swipe will give. */
+/* Shows which rating a swipe will give. */
 .study-card-stamp {
   position: absolute;
   top: 34%;
   left: 50%;
-  transform: translate(-50%, -50%) rotate(-8deg);
-  padding: 6px 16px;
-  border: 3px double currentColor;
-  border-radius: 7px;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  padding: 8px 18px;
+  border: 2.5px solid currentColor;
+  border-radius: 14px;
   background: var(--surface);
-  font-family: var(--type);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   pointer-events: none;
 }
@@ -1528,19 +1580,20 @@
   pointer-events: none;
 }
 
-/* Rating buttons wear the colours of a Leitner box's divider tabs. */
 .study-button {
   flex: 1;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 15px 0;
-  border-radius: 7px;
-  border: 1.5px solid transparent;
+  gap: 6px 8px;
+  min-height: 60px;
+  padding: 10px 6px;
+  border-radius: 18px;
+  border: 2px solid transparent;
   font-family: inherit;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition: transform 100ms ease, border-color 120ms ease;
 }
@@ -1549,12 +1602,17 @@
   transform: scale(0.97);
 }
 
+.study-button svg {
+  flex: none;
+}
+
 .study-button kbd {
-  font-family: var(--type);
+  font-family: inherit;
   font-size: 12px;
+  font-weight: 600;
   padding: 0 6px;
   border: 1px solid currentColor;
-  border-radius: 4px;
+  border-radius: 5px;
   opacity: 0.6;
 }
 
@@ -1569,8 +1627,8 @@
 }
 
 .study-button-remembered {
-  background: var(--good-bg);
-  color: var(--good);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .study-button-forgot:hover {
@@ -1582,7 +1640,7 @@
 }
 
 .study-button-remembered:hover {
-  border-color: var(--good);
+  filter: brightness(1.08);
 }
 
 /* Touch screens get swipes, not keyboard shortcuts. */
@@ -1601,7 +1659,7 @@
 }
 
 .summary-3 {
-  color: var(--good);
+  color: var(--accent);
 }
 
 .study-complete {
@@ -1614,8 +1672,8 @@
 }
 
 .study-complete h2 {
-  font-family: var(--type);
   font-size: 36px;
+  text-align: center;
 }
 
 .summary-bar {
@@ -1624,12 +1682,14 @@
   width: 100%;
   max-width: 420px;
   height: 14px;
+  border-radius: 7px;
   overflow: hidden;
   margin-top: 8px;
 }
 
 .summary-bar-seg {
   background: currentColor;
+  border-radius: 3px;
   animation: grow 600ms cubic-bezier(0.2, 0.7, 0.3, 1);
   transform-origin: left;
 }
@@ -1647,8 +1707,9 @@
 }
 
 .summary-count strong {
-  font-family: var(--type);
-  font-size: 26px;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   margin-right: 4px;
 }
 
@@ -1657,14 +1718,14 @@
   max-width: 420px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   text-align: left;
   margin-top: 8px;
 }
 
 .summary-heading {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-h);
 }
 
@@ -1672,18 +1733,17 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background: var(--surface);
-  border-radius: 3px;
-  box-shadow: var(--shadow);
-  font-family: var(--type);
+  border-radius: 14px;
+  box-shadow: var(--lift);
   font-size: 15px;
   color: var(--text-h);
 }
 
 .summary-tough-count {
   color: var(--bad);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .summary-actions {
@@ -1698,7 +1758,7 @@
 
 .summary-actions .auth-button {
   flex: 1 1 140px;
-  padding: 12px 16px;
+  padding: 13px 16px;
 }
 
 .confetti {
@@ -1714,7 +1774,7 @@
   top: -12px;
   width: 8px;
   height: 14px;
-  border-radius: 1px;
+  border-radius: 2px;
   opacity: 0;
   animation: confetti-fall linear forwards;
 }
@@ -1751,8 +1811,8 @@
 
 .about-content h1 {
   margin: 0 0 4px;
-  font-family: var(--type);
   font-size: 40px;
+  letter-spacing: -0.035em;
 }
 
 .about-content p {
@@ -1763,16 +1823,19 @@
 
 .about-back {
   margin-top: 8px;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--accent);
+  text-decoration: none;
+}
+
+.about-back:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .shared-content h1 {
   margin: 4px 0 8px;
-  font-family: var(--type);
 }
 
 .shared-brand {
@@ -1780,14 +1843,14 @@
 }
 
 .shared-kicker {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--accent);
 }
 
 .shared-save {
   flex: none;
-  padding: 14px 0;
+  padding: 15px 0;
 }
 
 /* ---- small screens and reduced motion ---- */
@@ -1801,7 +1864,11 @@
   }
 
   .decks-page {
-    padding: 24px 16px 48px;
+    padding: 12px 16px 48px;
+  }
+
+  .decks-page h2 {
+    font-size: 30px;
   }
 
   .decks-header {
@@ -1810,31 +1877,74 @@
 
   .study-face {
     aspect-ratio: auto;
-    min-height: 300px;
-    padding: 18px 20px 22px;
+    min-height: 340px;
+    padding: 64px 20px 28px;
+  }
+
+  .study-face-back {
+    padding-top: 28px;
   }
 
   .study-card-text {
-    font-size: 21px;
-    line-height: 36px;
+    font-size: 23px;
   }
 
   .auth-card {
-    padding: 40px 24px 16px;
+    padding: 24px 20px;
   }
 
   .study-card-head {
-    margin: 0 -20px;
-    padding-left: 20px;
+    left: 18px;
   }
 
-  .deck-title {
-    font-size: 16px;
+  .deck-row {
+    gap: 2px;
+    padding-right: 12px;
+  }
+
+  .deck-row-main {
+    gap: 12px;
+  }
+
+  .deck-icon {
+    width: 40px;
+    height: 40px;
   }
 
   .deck-row .icon-button {
-    padding: 5px 9px;
-    font-size: 12px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .row-action-icon {
+    display: block;
+  }
+
+  .row-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The pills scroll right off the screen edge, so it's clear there are more. */
+  .folder-bar {
+    margin: -4px -16px;
+    padding: 4px 16px;
+  }
+
+  .study-button {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .study-button kbd {
+    display: none;
   }
 }
 

@@ -21,16 +21,45 @@ const SORTS = {
 // Search and sort only earn their space once there are a few decks.
 const TOOLS_FROM = 4;
 // Matches the gap between deck rows in the CSS.
-const ROW_GAP = 12;
+const ROW_GAP = 8;
 // How close to the top or bottom of the screen a drag starts scrolling.
 const SCROLL_EDGE = 70;
+// How many deck colours the CSS defines (.tint-0 to .tint-5).
+const TINTS = 6;
 
-// How many card edges show behind a deck in the list: a rough sense of size.
-function stackDepth(count = 0) {
-  if (count >= 50) return 3;
-  if (count >= 10) return 2;
-  if (count >= 1) return 1;
-  return 0;
+// A deck's icon colour, worked out from its id so it never changes.
+function deckTint(id = "") {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(hash) % TINTS;
+}
+
+// On a phone, a deck's Edit and Delete buttons shrink to these icons so the
+// name has room; the words stay for screen readers.
+const PENCIL = "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4";
+const BIN = "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13";
+
+function RowIcon({ d }) {
+  return (
+    <svg className="row-action-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+// A small stack of cards, drawn in the deck's colour.
+function DeckIcon({ id }) {
+  return (
+    <span className={`deck-icon tint-${deckTint(id)}`} aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="2" strokeLinejoin="round">
+        <rect x="4" y="8" width="13" height="11" rx="2.5" />
+        <path d="M8 4.5h9.5A2.5 2.5 0 0 1 20 7v8.5" />
+      </svg>
+    </span>
+  );
 }
 
 function loadPref(key, fallback, isValid = () => true) {
@@ -546,7 +575,6 @@ function Decks({ onDeleteAccount }) {
             <div
               className={"deck-row" + (drag?.id === deck.id ? " deck-row-dragging" : "")}
               key={deck.id}
-              data-stack={stackDepth(deck.card_count)}
               ref={(el) => (el ? rowRefs.current.set(deck.id, el) : rowRefs.current.delete(deck.id))}
               style={{
                 transform:
@@ -577,27 +605,32 @@ function Decks({ onDeleteAccount }) {
                 className="deck-row-main"
                 onClick={() => setSelectedDeck(deck)}
               >
-                <span className="deck-title">{deck.title}</span>
-                {deck.description && (
-                  <span className="deck-description">{deck.description}</span>
-                )}
-                <span className="deck-meta">
-                  {deck.card_count ?? 0} card{deck.card_count === 1 ? "" : "s"}
-                  {deck.card_count > 0 && <StrengthBar value={deck.avg_strength} />}
-                  {!folder && folderName(deck.folder_id) && (
-                    <span className="deck-folder-tag">{folderName(deck.folder_id)}</span>
+                <DeckIcon id={deck.id} />
+                <span className="deck-row-text">
+                  <span className="deck-title">{deck.title}</span>
+                  {deck.description && (
+                    <span className="deck-description">{deck.description}</span>
                   )}
+                  <span className="deck-meta">
+                    {deck.card_count ?? 0} card{deck.card_count === 1 ? "" : "s"}
+                    {deck.card_count > 0 && <StrengthBar value={deck.avg_strength} />}
+                    {!folder && folderName(deck.folder_id) && (
+                      <span className="deck-folder-tag">{folderName(deck.folder_id)}</span>
+                    )}
+                  </span>
                 </span>
               </button>
               <div className="row-actions">
                 <button className="icon-button" onClick={() => startEditDeck(deck)}>
-                  Edit
+                  <RowIcon d={PENCIL} />
+                  <span className="row-action-label">Edit</span>
                 </button>
                 <button
                   className="icon-button icon-button-danger"
                   onClick={() => handleDeleteDeck(deck)}
                 >
-                  Delete
+                  <RowIcon d={BIN} />
+                  <span className="row-action-label">Delete</span>
                 </button>
               </div>
             </div>
