@@ -35,8 +35,23 @@ function ratingForDrag(dx, dy) {
   return null;
 }
 
-// Like a real index card: the front is ruled, with the topic written above the
-// red line; the back is plain.
+// The way to swipe a card for each rating, shown on its button.
+const ARROW_PATHS = {
+  left: "M19 12H5M11 6l-6 6 6 6",
+  up: "M12 19V5M6 11l6-6 6 6",
+  right: "M5 12h14M13 6l6 6-6 6",
+};
+
+function SwipeArrow({ direction }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ARROW_PATHS[direction]} />
+    </svg>
+  );
+}
+
+// The deck's name sits in a tag on the front; the back is just the answer.
 function CardFace({ side, card, topic }) {
   const head = side === "front" && <div className="index-head study-card-head">{topic}</div>;
   if (card.occlusion) {
@@ -367,13 +382,13 @@ function StudySession({ deck, cards: initialCards, title, onExit }) {
 
           <div className={"study-actions" + (flipped ? "" : " study-actions-hidden")}>
             <button className="study-button study-button-forgot" onClick={() => rate(1)} tabIndex={flipped ? 0 : -1}>
-              Forgot <kbd>1</kbd>
+              <SwipeArrow direction="left" /> Forgot <kbd>1</kbd>
             </button>
             <button className="study-button study-button-unsure" onClick={() => rate(2)} tabIndex={flipped ? 0 : -1}>
-              Unsure <kbd>2</kbd>
+              <SwipeArrow direction="up" /> Unsure <kbd>2</kbd>
             </button>
             <button className="study-button study-button-remembered" onClick={() => rate(3)} tabIndex={flipped ? 0 : -1}>
-              Remembered <kbd>3</kbd>
+              <SwipeArrow direction="right" /> Remembered <kbd>3</kbd>
             </button>
           </div>
         </>
